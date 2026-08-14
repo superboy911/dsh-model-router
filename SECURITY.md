@@ -42,6 +42,7 @@ If a credential is disclosed, revoke or rotate it immediately. Removing it from 
 - Image downloads validate scheme, allowed host, DNS results, redirects, size, and magic bytes. / 生图下载校验协议、允许域名、DNS 结果、重定向、大小和文件魔数。
 - Settings POST requests require same-origin JSON requests. / 设置写操作要求同源 JSON 请求。
 - CI runs a repository and Git-history secret scan. / 持续集成会扫描当前仓库和 Git 历史中的高可信敏感信息。
+- CodeQL runs for the public repository. Private-repository analysis requires separately enabled GitHub Advanced Security and is not enabled automatically. / 公开仓库会运行 CodeQL；私有仓库分析需要另行启用 GitHub Advanced Security，本项目不会自动开启。
 
 ## Boundaries / 能力边界
 

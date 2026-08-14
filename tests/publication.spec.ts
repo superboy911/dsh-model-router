@@ -104,6 +104,7 @@ describe('public GitHub release contract', () => {
 
   it('keeps CI offline from paid model acceptance and repository secrets', async () => {
     const workflow = await readFile(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    const codeql = await readFile(join(ROOT, '.github/workflows/codeql.yml'), 'utf8')
     expect(workflow).toContain('22.19.0')
     expect(workflow).toContain('24.x')
     expect(workflow).toMatch(/fetch-depth:\s*0/)
@@ -111,5 +112,6 @@ describe('public GitHub release contract', () => {
     expect(workflow).not.toContain('accept:models')
     expect(workflow).not.toMatch(/secrets\s*\./i)
     expect(workflow).not.toMatch(/(?:DEEPSEEK|MOONSHOT|DASHSCOPE|VOLCENGINE).*API_KEY/)
+    expect(codeql).toContain("github.event.repository.visibility == 'public'")
   })
 })

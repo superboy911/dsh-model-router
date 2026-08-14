@@ -23,6 +23,8 @@ Security, lifecycle, and first-time-maintainer community release.
 
 - A real repository and Git-history secret scanner, executable with
   `pnpm check:secrets` and required by CI.
+- A CodeQL workflow for public-repository analysis; private-repository
+  Advanced Security is never enabled automatically.
 - Complete Chinese counterparts for public English documentation, bilingual
   community templates, a model-purchase strategy, an open roadmap, and a code
   of conduct.

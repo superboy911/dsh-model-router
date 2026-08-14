@@ -154,5 +154,6 @@ pnpm pack:dry
 - 媒体 API 端点必须使用 HTTPS；只有本机回环开发端点可以使用 HTTP。
 - 生图结果必须使用 HTTPS，并经过域名、重定向、DNS、大小和文件魔数校验。
 - 设置页可以看到凭据引用名，但看不到凭据值。
+- 仓库公开后 CodeQL 工作流会运行；私有仓库需要另行启用 GitHub Advanced Security，本项目不会自动开启该功能。
 
 疑似漏洞请通过 [GitHub Security Advisories](https://github.com/superboy911/dsh-model-router/security/advisories/new) 私下报告。
