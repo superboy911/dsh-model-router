@@ -3,7 +3,7 @@
 [中文说明](./README.zh.md) · [English + 中文 paired documentation / 中英配套文档](#a-note-from-the-maintainer--维护者的话)
 
 [![CI](https://github.com/superboy911/dsh-model-router/actions/workflows/ci.yml/badge.svg)](https://github.com/superboy911/dsh-model-router/actions/workflows/ci.yml)
-[![version / 版本](https://img.shields.io/badge/version-0.2.1-blue)](./package.json)
+[![version / 版本](https://img.shields.io/badge/version-0.2.2-blue)](./package.json)
 [![License / 许可证: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-brightgreen)](#requirements--运行要求)
 
@@ -13,7 +13,7 @@
 
 The DSH **Models** page remains the one and only provider configuration entry. / DSH **模型**页面仍是唯一的模型提供方配置入口。
 
-> Current release / 当前版本：v0.2.1，verified with / 已验证 DSH 0.1.0-rc.6。`image_gen` is Beta / 仍为 Beta。Video, audio, and 3D are not implemented / 视频、音频和 3D 尚未实现。
+> Current release / 当前版本：v0.2.2，verified with / 已验证 DSH 0.1.0-rc.6。`image_gen` is Beta / 仍为 Beta。Video, audio, and 3D are not implemented / 视频、音频和 3D 尚未实现。
 
 ## A note from the maintainer / 维护者的话
 

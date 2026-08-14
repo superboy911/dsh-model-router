@@ -274,6 +274,31 @@ describe('V2 apply (red)', () => {
     expect(session.requestHeader()).toBeUndefined()
   })
 
+  it('does not expose unexpected exception details or stack traces / 不向浏览器暴露异常细节或堆栈', async () => {
+    const session = Session.create(SessionId('apply-private-error'))
+    const agents = new Map<string, Agent>()
+    agents.set('apply-private-error', { id: session.id, session } as unknown as Agent)
+    const privateDetail = ['private', 'runtime', 'detail'].join('-')
+    const { post } = await setup({
+      stored: V2_SECTION,
+      agents,
+      resolveTargetImpl: async () => { throw new Error(privateDetail) },
+    })
+
+    const response = await post({
+      action: 'apply', sessionId: 'apply-private-error',
+      selection: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+    })
+    const raw = await response.text()
+    const body = JSON.parse(raw) as { ok: false; error: { code: string; message: string } }
+
+    expect(response.status).toBe(400)
+    expect(body.error.code).toBe('apply-failed')
+    expect(body.error.message).toBe('Model route could not be applied / 模型路由无法应用')
+    expect(raw).not.toContain(privateDetail)
+    expect(raw).not.toMatch(/\bat\s+\S+\s*\(/)
+  })
+
   it('applies a validated selection with the native provider id (no mr: mapping)', async () => {
     const session = Session.create(SessionId('apply-native'))
     const agents = new Map<string, Agent>()

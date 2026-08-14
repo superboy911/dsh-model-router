@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/dsh-model-router",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Thin routing policy for DeepSeek Harness: keyword routing, allowlisted model switching, and isolated image generation. / DeepSeek Harness 薄路由策略：关键词路由、白名单模型切换和隔离生图。",
   "keywords": [
     "dsh",
