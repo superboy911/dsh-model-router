@@ -15,7 +15,7 @@ body:
     attributes:
       label: Versions / 版本
       description: DSH, plugin, Node.js, and operating-system versions. / 请填写 DSH、插件、Node.js 和操作系统版本。
-      placeholder: DSH 0.1.0-rc.6; plugin 0.2.1; Node 24; macOS
+      placeholder: DSH 0.1.0-rc.6; plugin 0.2.2; Node 24; macOS
     validations:
       required: true
   - type: textarea

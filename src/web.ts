@@ -110,7 +110,8 @@ function requestError(res: ServerResponse, status: number, code: string, message
   responseJson(res, status, { ok: false, error: { code, message } })
 }
 
-function publicMessage(error: unknown): string {
+/** Detailed message for local logs only; never send caught exceptions to HTTP clients. */
+function logMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return String(error)
 }
@@ -388,25 +389,32 @@ export class ModelRouterWebBackend {
         const sessionId = url.searchParams.get('sessionId') ?? undefined
         responseJson(res, 200, { ok: true, value: await this.snapshot(sessionId) })
       } catch (error) {
-        this.ctx.logger.warn('dsh-model-router Settings snapshot failed: %s', publicMessage(error))
-        requestError(res, 503, 'settings-unavailable', 'Model Router Settings are unavailable')
+        this.ctx.logger.warn('dsh-model-router Settings snapshot failed: %s', logMessage(error))
+        requestError(res, 503, 'settings-unavailable', 'Model Router Settings are unavailable / 模型路由设置不可用')
       }
       return
     }
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'GET, POST')
-      requestError(res, 405, 'method-not-allowed', 'Use GET or POST')
+      requestError(res, 405, 'method-not-allowed', 'Use GET or POST / 请使用 GET 或 POST')
       return
     }
     if (!sameOriginPost(req)) {
-      requestError(res, 403, 'origin-rejected', 'The request must originate from this DSH Web application')
+      requestError(res, 403, 'origin-rejected', 'The request must originate from this DSH Web application / 请求必须来自当前 DSH Web 应用')
       return
     }
     let parsed: SettingsRequest
     try {
       parsed = parseRequest(await readJson(req))
     } catch (error) {
-      requestError(res, error instanceof RangeError ? 413 : 400, 'invalid-request', publicMessage(error))
+      requestError(
+        res,
+        error instanceof RangeError ? 413 : 400,
+        'invalid-request',
+        error instanceof RangeError
+          ? 'Request body is too large / 请求内容过大'
+          : 'Request body is invalid / 请求内容无效',
+      )
       return
     }
     try {
@@ -422,8 +430,15 @@ export class ModelRouterWebBackend {
       const routerError = error instanceof ModelRouterError ? error.code : undefined
       const code = conflict ? 'settings-conflict' : parsed.action === 'save' ? 'settings-rejected' : parsed.action === 'test' ? (routerError ?? 'test-failed') : (routerError ?? 'apply-failed')
       const status = conflict ? 409 : parsed.action === 'save' ? 400 : parsed.action === 'test' ? (routerError !== undefined ? 400 : 503) : 400
-      this.ctx.logger.warn('dsh-model-router Web action=%s failed: %s', parsed.action, publicMessage(error))
-      requestError(res, status, code, publicMessage(error))
+      this.ctx.logger.warn('dsh-model-router Web action=%s failed: %s', parsed.action, logMessage(error))
+      const message = conflict
+        ? 'Settings changed; reload and retry / 设置已变更，请刷新后重试'
+        : parsed.action === 'save'
+          ? 'Settings were rejected / 设置未通过校验'
+          : parsed.action === 'test'
+            ? 'Media connection test failed / 媒体连接测试失败'
+            : 'Model route could not be applied / 模型路由无法应用'
+      requestError(res, status, code, message)
     }
   }
 
@@ -431,7 +446,7 @@ export class ModelRouterWebBackend {
   async handleArtifact(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET')
-      requestError(res, 405, 'method-not-allowed', 'Artifacts are read-only')
+      requestError(res, 405, 'method-not-allowed', 'Artifacts are read-only / 生成文件只允许读取')
       return
     }
     try {
@@ -464,8 +479,8 @@ export class ModelRouterWebBackend {
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.writeHead(200)
       createReadStream(targetReal).pipe(res)
-    } catch (error) {
-      requestError(res, 404, 'artifact-unavailable', publicMessage(error))
+    } catch {
+      requestError(res, 404, 'artifact-unavailable', 'Artifact is unavailable / 生成文件不可用')
     }
   }
 }

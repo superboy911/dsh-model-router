@@ -4,5 +4,5 @@
  * @module dsh-model-router/version
  */
 /** Semantic version of this plugin release. */
-export declare const PLUGIN_VERSION = "0.2.1";
+export declare const PLUGIN_VERSION = "0.2.2";
 //# sourceMappingURL=version.d.ts.map

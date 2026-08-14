@@ -4,6 +4,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] — 2026-08-14
+
+Security patch and repository-maintenance follow-up.
+
+### Fixed
+
+- Caught server exceptions are no longer copied into HTTP responses. Detailed
+  messages stay in local logs; clients receive stable codes and fixed bilingual
+  messages, preventing stack traces, local paths, and internal details from
+  leaking through the Settings or artifact endpoints.
+- Dependabot no longer opens automatic major-version upgrades. Patch and minor
+  updates remain automated; major upgrades require explicit compatibility
+  review.
+
 ## [0.2.1] — 2026-08-14
 
 Security, lifecycle, and first-time-maintainer community release.

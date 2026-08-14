@@ -3,7 +3,7 @@
 [中英配套主页](./README.md)
 
 [![持续集成](https://github.com/superboy911/dsh-model-router/actions/workflows/ci.yml/badge.svg)](https://github.com/superboy911/dsh-model-router/actions/workflows/ci.yml)
-[![版本](https://img.shields.io/badge/version-0.2.1-blue)](./package.json)
+[![版本](https://img.shields.io/badge/version-0.2.2-blue)](./package.json)
 [![许可证：MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-brightgreen)](#运行要求)
 
@@ -11,7 +11,7 @@
 
 DSH 官方**模型**页面仍是唯一的模型提供方配置入口。
 
-> 当前版本：v0.2.1，已在 DSH 0.1.0-rc.6 验证。`image_gen` 仍为 Beta；视频、音频和 3D 尚未实现。
+> 当前版本：v0.2.2，已在 DSH 0.1.0-rc.6 验证。`image_gen` 仍为 Beta；视频、音频和 3D 尚未实现。
 
 ## 维护者的话
 
