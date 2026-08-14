@@ -24,10 +24,21 @@ const PUBLIC_TEXT_FILES = [
   'README.md',
   'README.zh.md',
   'LICENSE',
+  'LICENSE.zh-CN.md',
   'CHANGELOG.md',
+  'CHANGELOG.zh.md',
+  'CONTRIBUTING.md',
+  'CONTRIBUTING.zh.md',
+  'SECURITY.md',
+  'SECURITY.zh.md',
+  'CODE_OF_CONDUCT.md',
+  'ROADMAP.md',
   'package.json',
   'docs/architecture.md',
+  'docs/architecture.zh.md',
   'docs/configuration.md',
+  'docs/configuration.zh.md',
+  'docs/model-strategy.md',
   'examples/providers.example.json',
 ] as const
 
@@ -75,15 +86,28 @@ describe('public GitHub release contract', () => {
   })
 
   it('ships public security, contribution, and CI governance files', async () => {
-    expect(await exists('SECURITY.md')).toBe(true)
-    expect(await exists('CONTRIBUTING.md')).toBe(true)
-    expect(await exists('.github/workflows/ci.yml')).toBe(true)
+    for (const required of [
+      'SECURITY.md',
+      'SECURITY.zh.md',
+      'CONTRIBUTING.md',
+      'CONTRIBUTING.zh.md',
+      'CODE_OF_CONDUCT.md',
+      'ROADMAP.md',
+      '.github/workflows/ci.yml',
+      '.github/workflows/codeql.yml',
+      '.github/dependabot.yml',
+      '.github/PULL_REQUEST_TEMPLATE.md',
+    ]) {
+      expect(await exists(required), `${required} must exist`).toBe(true)
+    }
   })
 
   it('keeps CI offline from paid model acceptance and repository secrets', async () => {
     const workflow = await readFile(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
     expect(workflow).toContain('22.19.0')
     expect(workflow).toContain('24.x')
+    expect(workflow).toMatch(/fetch-depth:\s*0/)
+    expect(workflow).toContain('pnpm check:secrets')
     expect(workflow).not.toContain('accept:models')
     expect(workflow).not.toMatch(/secrets\s*\./i)
     expect(workflow).not.toMatch(/(?:DEEPSEEK|MOONSHOT|DASHSCOPE|VOLCENGINE).*API_KEY/)

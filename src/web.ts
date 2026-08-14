@@ -22,6 +22,7 @@ import { migrateConfig, toPersistedV2, type MigrationWarning } from './migration
 import {
   MEDIA_ADAPTERS,
   MODEL_ROUTER_SETTINGS_NAMESPACE,
+  normalizeMediaBaseUrl,
   resolveConfig,
   type ModelRouterConfigV2,
   type RouteTarget,
@@ -312,14 +313,18 @@ export class ModelRouterWebBackend {
   }
 
   private async test(request: TestRequest, req: IncomingMessage): Promise<{ ok: boolean; latencyMs: number; count: number; models: string[] }> {
-    const baseUrl = request.draft.baseUrl.trim().replace(/\/+$/, '')
-    if (!/^https?:\/\//i.test(baseUrl) || baseUrl.length <= 'https://'.length) throw new Error('draft.baseUrl must be an http(s) URL')
+    const baseUrl = normalizeMediaBaseUrl(request.draft.baseUrl, 'draft.baseUrl')
     if (!MEDIA_ADAPTERS.includes(request.draft.adapter as (typeof MEDIA_ADAPTERS)[number])) {
       throw new ModelRouterError('CONFIG', `media test only supports ${MEDIA_ADAPTERS.join('/')} (the plugin no longer registers text-model providers)`)
     }
-    const ref = credentialRef(request.draft.credential.trim())
-    const hit = await this.ctx.credentials.resolve(ref)
-    if (hit === undefined) throw new Error(`no credential value for "${String(ref)}"`)
+    const credential = request.draft.credential.trim()
+    let apiKey: string | undefined
+    if (credential.length > 0) {
+      const ref = credentialRef(credential)
+      const hit = await this.ctx.credentials.resolve(ref)
+      if (hit === undefined) throw new Error(`no credential value for "${String(ref)}" / 未找到凭据引用“${String(ref)}”对应的值`)
+      apiKey = hit.value
+    }
     const controller = new AbortController()
     const abort = (): void => { controller.abort() }
     req.once('aborted', abort)
@@ -327,7 +332,7 @@ export class ModelRouterWebBackend {
     const started = Date.now()
     try {
       const response = await fetch(`${baseUrl}/models`, {
-        headers: { authorization: `Bearer ${hit.value}` },
+        headers: apiKey === undefined ? {} : { authorization: `Bearer ${apiKey}` },
         ...(controller.signal === undefined ? {} : { signal: controller.signal }),
       })
       if (!response.ok) throw new Error(`GET /models failed (HTTP ${response.status})`)

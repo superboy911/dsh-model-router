@@ -1,0 +1,29 @@
+name: CodeQL / 代码扫描
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 2'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: JavaScript and TypeScript / JavaScript 与 TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository / 检出仓库
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL / 初始化 CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+
+      - name: Analyze source / 分析源码
+        uses: github/codeql-action/analyze@v4

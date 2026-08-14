@@ -131,6 +131,31 @@ describe('V2 config (red)', () => {
     })).toThrowError(/models/)
   })
 
+  it('allows HTTPS or loopback HTTP and rejects credential-exposing endpoint URLs / 仅允许 HTTPS 或本机 HTTP，并拒绝可能泄露凭据的端点', () => {
+    for (const baseUrl of [
+      'https://example.com/v1',
+      'http://localhost:8080/v1',
+      'http://127.0.0.1:8080/v1',
+      'http://[::1]:8080/v1',
+    ]) {
+      expect(() => resolveConfig({
+        mediaProviders: [{ id: 'm', name: 'M', baseUrl, models: ['m'] }],
+      })).not.toThrow()
+    }
+
+    for (const baseUrl of [
+      'http://media.example.com/v1',
+      'http://127.evil.example/v1',
+      'https://user:password@media.example.com/v1',
+      'https://media.example.com/v1?token=value',
+      'https://media.example.com/v1#fragment',
+    ]) {
+      expect(() => resolveConfig({
+        mediaProviders: [{ id: 'm', name: 'M', baseUrl, models: ['m'] }],
+      }), baseUrl).toThrowError(/baseUrl|HTTPS|loopback|credential|query|fragment/i)
+    }
+  })
+
   it('validates an optional media defaultSize as WxH', () => {
     const config = resolveConfig({
       mediaProviders: [{ id: 'm', name: 'M', baseUrl: 'https://x/v1', models: ['m'], defaultSize: '1920x1920' }],

@@ -1,5 +1,7 @@
 # Architecture
 
+[完整中文说明](./architecture.zh.md)
+
 > Derived from direct inspection of the DSH 0.1.0-rc.6 host APIs, with each
 > integration fact covered by `tests/api-assumptions.spec.ts`. Updated for the
 > V2 thin-router design.
@@ -32,13 +34,17 @@ DSH「模型」设置页
   ONLY after a rule hit AND a successful exact validation; V1's force-route
   fallback is removed entirely.
 - **Subagent selection is repaired at the child boundary.** DSH subagent
-  children do not pass through api-proxy's mainline `installSelection`; on a
-  keyword hit the plugin lazily installs DSH's official model-selection
-  assembly only on `origin: subagent`, so the validated header governs the
-  child's first request. The per-agent installation is idempotent and
-  mainline sessions are left untouched.
+  children do not pass through api-proxy's mainline `installSelection`; after
+  a keyword hit passes exact validation, the plugin lazily installs DSH's
+  official model-selection assembly only on `origin: subagent`, so the
+  validated header governs the child's first request. The per-agent
+  installation is idempotent, disposed with the plugin, and mainline sessions
+  are left untouched.
 - **Media is isolated.** `mediaProviders` live in their own namespace and
   never enter the text-model registry; `image_gen` is Beta.
+- **Credential transport is explicit.** Media endpoints require HTTPS except
+  loopback development hosts. Empty credential references omit Authorization;
+  endpoint URLs cannot embed credentials, query strings, or fragments.
 
 ## Host API facts (verified against rc.6)
 
@@ -94,7 +100,7 @@ DSH「模型」设置页
 `MEDIA_DOWNLOAD_BLOCKED`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_IMAGE`,
 `ARTIFACT_PATH_BLOCKED`. Routing failures never write the session header.
 
-## Extending media (v2 direction)
+## Extending media / 扩展媒体能力
 
 1. Implement an adapter against the reserved capability (submit/poll/cancel).
 2. Extend `MEDIA_CAPABILITIES` in `src/config.ts` (a compatibility task).

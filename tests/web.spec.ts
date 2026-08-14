@@ -355,4 +355,31 @@ describe('media test connection (red)', () => {
     })
     expect(response.status).toBe(400)
   })
+
+  it('tests an unauthenticated endpoint without resolving or sending a credential / 测试无认证端点时不解析、不发送凭据', async () => {
+    let authorization: string | undefined
+    const server = createServer((req, res) => {
+      authorization = req.headers.authorization
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ data: [{ id: 'local-image-model' }] }))
+    })
+    servers.push(server)
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => { resolve() })
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no bind')
+    const { ctx, post } = await setup({ stored: V2_SECTION })
+    const resolveCredential = ctx.credentials.resolve as ReturnType<typeof vi.fn>
+
+    const response = await post({
+      action: 'test',
+      draft: { baseUrl: `http://127.0.0.1:${address.port}/v1`, credential: '', adapter: 'openai-images' },
+    })
+
+    expect(response.status).toBe(200)
+    expect(resolveCredential).not.toHaveBeenCalled()
+    expect(authorization).toBeUndefined()
+  })
 })

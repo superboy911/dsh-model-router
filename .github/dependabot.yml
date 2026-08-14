@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # JavaScript dependencies / JavaScript 依赖
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # GitHub Actions dependencies / GitHub Actions 依赖
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

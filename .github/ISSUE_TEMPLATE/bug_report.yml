@@ -1,0 +1,48 @@
+name: Bug report / 问题报告
+description: Report a reproducible problem without secrets. / 提交不含敏感信息的可复现问题。
+title: "[Bug / 问题] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping this first-time maintainer project improve. Remove keys, settings, signed URLs, local paths, and private data before submitting.
+
+        感谢你帮助这个首次维护的开源项目改进。提交前请删除密钥、设置、签名地址、本机路径和私有数据。
+  - type: input
+    id: versions
+    attributes:
+      label: Versions / 版本
+      description: DSH, plugin, Node.js, and operating-system versions. / 请填写 DSH、插件、Node.js 和操作系统版本。
+      placeholder: DSH 0.1.0-rc.6; plugin 0.2.1; Node 24; macOS
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction / 最小复现
+      description: Exact sanitized steps that reproduce the problem. / 能够复现问题的准确脱敏步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 实际行为
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check / 安全确认
+      options:
+        - label: I removed credentials, signed URLs, private endpoints, local absolute paths, and private data. / 我已删除凭据、签名地址、私有端点、本机绝对路径和私有数据。
+          required: true
+        - label: This is not a vulnerability report; security issues use the private advisory link. / 这不是漏洞报告；安全问题应使用私下报告入口。
+          required: true

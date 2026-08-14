@@ -261,6 +261,38 @@ describe('image_gen tool on isolated media channels (red)', () => {
     expect(seen[0]?.body.size).toBe('1920x1920')
   })
 
+  it('supports an unauthenticated media channel without resolving or sending a credential / 支持无认证媒体通道且不解析、不发送凭据', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-model-router-test-'))
+    tempDirs.push(dir)
+    let authorization: string | undefined
+    const server = createServer((req, res) => {
+      authorization = req.headers.authorization
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }))
+    })
+    servers.push(server)
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => { resolve() })
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no bind')
+    const resolveApiKey = vi.fn(() => Promise.resolve('must-not-be-used'))
+    const tool = createImageGenTool(deps({
+      channels: () => [channel({
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        credential: '',
+      })],
+      artifactRoot: () => Promise.resolve(dir),
+      resolveApiKey,
+    }))
+
+    await runImageGen(tool, { prompt: 'x', provider: 'bailian', model: 'qwen-image-3.0' }, dir)
+
+    expect(resolveApiKey).not.toHaveBeenCalled()
+    expect(authorization).toBeUndefined()
+  })
+
   it('refuses an unknown media channel with MEDIA_PROVIDER_UNKNOWN', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-model-router-test-'))
     tempDirs.push(dir)

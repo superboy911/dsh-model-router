@@ -20,6 +20,9 @@ await writeFile(outputPath, wrapped)
 
 const rawMap = JSON.parse(await readFile(`${compiledPath}.map`, 'utf8'))
 rawMap.file = 'client.js'
-rawMap.sources = rawMap.sources.map(sourcePath => `../src/client/${sourcePath.replace(/^\.\.\//u, '')}`)
+rawMap.sources = rawMap.sources.map(sourcePath => {
+  const normalized = sourcePath.replace(/^\.\.\//u, '')
+  return normalized.startsWith('src/client/') ? `../${normalized}` : `../src/client/${normalized}`
+})
 await writeFile(`${outputPath}.map`, `${JSON.stringify(rawMap)}\n`)
 await rm(join(root, '.client-build'), { recursive: true, force: true })
