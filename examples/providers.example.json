@@ -1,0 +1,55 @@
+{
+  "$comment": "Sanitized V2 model-router example. Credential fields are reference names stored in DSH Credentials, never API key values. Text providers remain on the official DSH Models page.",
+  "schemaVersion": 2,
+  "enabled": true,
+  "matchCase": false,
+  "rules": [
+    {
+      "id": "architecture-review",
+      "enabled": true,
+      "keywords": ["架构", "重构", "architecture", "refactor"],
+      "target": {
+        "provider": "deepseek-official",
+        "model": "deepseek-v4-pro",
+        "reasoningEffort": "high"
+      }
+    },
+    {
+      "id": "design-work",
+      "enabled": true,
+      "keywords": ["设计", "界面", "前端", "design", "frontend"],
+      "target": {
+        "provider": "moonshotai-cn",
+        "model": "kimi-k3",
+        "reasoningEffort": "low"
+      }
+    },
+    {
+      "id": "coding-work",
+      "enabled": true,
+      "keywords": ["写代码", "编程", "coding"],
+      "target": {
+        "provider": "bailian-agent",
+        "model": "qwen3.7-plus"
+      }
+    }
+  ],
+  "agentSwitch": {
+    "enabled": false,
+    "allow": []
+  },
+  "mediaProviders": [
+    {
+      "id": "volcengine-seedream",
+      "name": "豆包 Seedream 5.0 Lite",
+      "capabilities": ["image_gen"],
+      "adapter": "openai-images",
+      "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+      "credential": "VOLCENGINE_ARK_API_KEY",
+      "models": ["doubao-seedream-5-0-lite-260128"],
+      "allowedResultHosts": ["ark-acg-cn-beijing.tos-cn-beijing.volces.com"],
+      "defaultSize": "1920x1920",
+      "priceTier": "按量计费，请以提供方官网为准"
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+/**
+ * @dsh-external/dsh-model-router — DSH native thin router (V2).
+ *
+ * The plugin owns POLICY ONLY: the "model-router" settings namespace (rules,
+ * default-off agentSwitch allowlist, isolated media channels), the keyword
+ * rule engine, the allowlisted model_route tool, the image_gen tool, and the
+ * Web settings/artifact routes. Model providers, credentials, catalogs,
+ * modalities, and retries belong to the DSH 模型 page — the plugin never
+ * registers `mr:<id>` routes and never duplicates the official adapters.
+ * V1 settings migrate in memory only; a user-confirmed save persists V2.
+ * @module @dsh-external/dsh-model-router
+ */
+
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-settings'
+import { installModelSelection, type Agent, type ModelSelectionRef } from '@deepseek-ai/dsh-agent'
+import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import type {} from '@deepseek-ai/dsh-host-webserver'
+import { resolveTarget } from './catalog.ts'
+import {
+  Config,
+  MODEL_ROUTER_SETTINGS_NAMESPACE,
+  resolveConfig,
+  type ModelRouterConfigV2,
+  type RouteTarget,
+} from './config.ts'
+import { migrateConfig } from './migration.ts'
+import { ModelRouterError } from './errors.ts'
+import { applySelection, evaluateRules } from './router.ts'
+import { artifactRootFor, createImageGenTool, createModelRouteTool, defaultArtifactRoot, modelRouteRegistration } from './tools.ts'
+import { ARTIFACTS_ROUTE, installModelRouterWeb, ModelRouterWebBackend, SETTINGS_ROUTE } from './web.ts'
+import { PLUGIN_VERSION } from './version.ts'
+import { withK3VisibleOutputPolicy } from './k3-policy.ts'
+
+export const name = '@dsh-external/dsh-model-router'
+
+export { Config }
+
+export const inject = ['tools', 'credentials', 'settings', 'llm', 'agents', 'systemPrompt']
+
+/** Read the raw stored user section for this namespace (migration input). */
+function rawSection(ctx: Context): Record<string, unknown> {
+  const descriptor = ctx.settings.describe().find(row => row.ns === MODEL_ROUTER_SETTINGS_NAMESPACE)
+  return (descriptor?.user ?? {}) as Record<string, unknown>
+}
+
+/** Plugin entry: mount Settings, the policy listeners/tools, and Web routes. */
+export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => void {
+  const settings = ctx.settings.register(MODEL_ROUTER_SETTINGS_NAMESPACE, Config, {
+    base: config,
+    applies: 'live',
+    validate: (value) => { resolveConfig(migrateConfig(value).value) },
+  })
+
+  const resolveApiKey = async (ref: string): Promise<string> => {
+    const hit = await ctx.credentials.resolve(credentialRef(ref))
+    if (hit === undefined) throw new ModelRouterError('CREDENTIAL_MISSING', `no credential value for "${ref}"`)
+    return hit.value
+  }
+
+  let disposeModelRoute: (() => void) | undefined
+  let disposeImageGen: (() => void) | undefined
+  let disposeRuleListener: (() => void) | undefined
+
+  /**
+   * Rule id → exact-validated selection. The inbox hot path must not await:
+   * the agent loop snapshots the request model immediately after the event.
+   */
+  const validatedTargets = new Map<string, RouteTarget>()
+  let validationEpoch = 0
+
+  /**
+   * Subagent model-selection assembly (方案 X). Subagents are created through
+   * `parent.ctx.agents.create()` and do NOT pass through the api-proxy's
+   * `installSelection`, so the agent loop's `agent/request` waterfall has no
+   * selection to apply: a rule-validated `request/header` is written to the
+   * child session but the actual request falls back to the inherited agent
+   * `options` (typically the parent's creation-time default).
+   *
+   * Installing the official selection here makes the child behave exactly
+   * like a mainline session: `system-prompt/assemble` snapshots
+   * `selection.current` (which falls back to the session `request/header`)
+   * and `agent/request` overrides the seed config with it — so a keyword
+   * rule takes effect on the subagent's FIRST request.
+   */
+  const subagentSelections = new WeakMap<Agent, () => void>()
+
+  const installSubagentSelection = (agent: Agent): void => {
+    if (subagentSelections.has(agent)) return
+    // Mainline sessions already carry api-proxy's installSelection; a second
+    // assembly would fight it. Only subagent children need the repair.
+    if (agent.session.header.origin !== 'subagent') return
+    const selection: ModelSelectionRef = {
+      get current() {
+        const logged = agent.session.requestHeader()?.config
+        if (logged === undefined) return undefined
+        return {
+          provider: logged.provider,
+          model: logged.model,
+          ...(logged.reasoningEffort === undefined ? {} : { reasoningEffort: ReasoningEffortId(logged.reasoningEffort) }),
+        }
+      },
+      assembled: undefined,
+    }
+    const dispose = installModelSelection(agent.ctx, selection)
+    subagentSelections.set(agent, dispose)
+  }
+
+  /** Latest in-memory-migrated, validated config; re-read on every use. */
+  const current = (): ReturnType<typeof resolveConfig> | undefined => {
+    try {
+      return resolveConfig(migrateConfig(rawSection(ctx)).value)
+    } catch (error) {
+      ctx.logger.warn('dsh-model-router: keeping the last good configuration after an invalid settings section')
+      ctx.logger.warn(error instanceof Error ? error.message : String(error))
+      return undefined
+    }
+  }
+
+  /** Replace the complete routing cache only when this validation is current. */
+  const validateRuleTargets = async (cfg: NonNullable<ReturnType<typeof current>>): Promise<void> => {
+    const epoch = ++validationEpoch
+    const next = new Map<string, RouteTarget>()
+    for (const rule of cfg.rules) {
+      if (!rule.enabled) continue
+      try {
+        const resolved = await resolveTarget(ctx.llm, { ...rule.target }, undefined, cfg.mediaIds)
+        next.set(rule.id, resolved.selection)
+      } catch (error) {
+        const code = error instanceof ModelRouterError ? error.code : 'UNKNOWN'
+        ctx.logger.warn('dsh-model-router: rule "%s" will not route until its target validates (%s)', rule.id, code)
+      }
+    }
+    if (epoch !== validationEpoch) return
+    validatedTargets.clear()
+    for (const [id, target] of next) validatedTargets.set(id, target)
+  }
+
+  const reconcile = (): void => {
+    disposeModelRoute?.()
+    disposeModelRoute = undefined
+    disposeImageGen?.()
+    disposeImageGen = undefined
+    disposeRuleListener?.()
+    disposeRuleListener = undefined
+    const cfg = current()
+    if (cfg === undefined) return
+    if (cfg.enabled && cfg.rules.length > 0) {
+      void validateRuleTargets(cfg)
+      disposeRuleListener = ctx.on('agent/inbox/inserted', (payload) => {
+        const { agent, message } = payload
+        if (message.source.kind !== 'user') return
+        const text = message.content.filter(block => block.type === 'text').map(block => block.text).join(' ').trim()
+        if (text.length === 0) return
+        // 方案 X: subagents bypass api-proxy's installSelection, so their
+        // agent/request waterfall never applies the rule-validated header.
+        // Install the official selection assembly lazily (idempotent) so the
+        // child's first request honors the header like a mainline session.
+        installSubagentSelection(agent)
+        const hit = evaluateRules(cfg.rules, text, { caseSensitive: cfg.matchCase }, cfg.enabled)
+        if (hit === undefined) return // no-match: never touch the session
+        const target = validatedTargets.get(hit.id)
+        if (target === undefined) {
+          ctx.logger.warn('dsh-model-router: rule "%s" is not validated for session %s; session unchanged',
+            hit.id, String(agent.id))
+          return
+        }
+        applySelection(agent, target)
+        ctx.logger.info('dsh-model-router: keyword rule "%s" routed session %s to %s/%s%s',
+          hit.id, String(agent.id), target.provider, target.model,
+          target.reasoningEffort === undefined ? '' : ` (${target.reasoningEffort})`)
+      })
+    }
+    if (cfg.enabled) {
+      const decision = modelRouteRegistration({ enabled: cfg.agentSwitch.enabled, allow: cfg.agentSwitch.allow })
+      if (decision.register) {
+        disposeModelRoute = ctx.tools.register(createModelRouteTool({
+          allowlist: () => cfg.agentSwitch.allow,
+          resolveTarget: (target, signal) => resolveTarget(ctx.llm, target, signal, cfg.mediaIds),
+          apply: (agent, selection) => { applySelection(agent, selection) },
+        }))
+      } else if (decision.warning !== undefined) {
+        ctx.logger.warn('dsh-model-router: %s', decision.warning.message)
+      }
+    }
+    if (cfg.mediaProviders.length > 0) {
+      disposeImageGen = ctx.tools.register(createImageGenTool({
+        channels: () => cfg.mediaProviders.map(provider => ({
+          id: provider.id,
+          name: provider.name,
+          capabilities: [...provider.capabilities],
+          adapter: provider.adapter,
+          baseUrl: provider.baseUrl,
+          credential: provider.credential,
+          models: provider.models,
+          allowedResultHosts: provider.allowedResultHosts,
+          ...(provider.defaultSize === undefined ? {} : { defaultSize: provider.defaultSize }),
+        })),
+        resolveApiKey,
+      }))
+    }
+  }
+
+  try {
+    reconcile()
+  } catch (error) {
+    ctx.logger.warn('dsh-model-router: initial reconcile failed: %s', error instanceof Error ? error.message : String(error))
+  }
+
+  const disposeWatch = settings.watch(() => {
+    try {
+      reconcile()
+    } catch (error) {
+      ctx.logger.warn('dsh-model-router: settings reconcile failed: %s', error instanceof Error ? error.message : String(error))
+    }
+  })
+
+  // Provider topology changes re-read the live registry on the next
+  // execution (and refresh the UI through the remote event fan-out).
+  const disposeAdaptersUpdated = ctx.on('llm/adapters-updated', () => {
+    try {
+      reconcile()
+    } catch (error) {
+      ctx.logger.warn('dsh-model-router: adapter-topology reconcile failed: %s', error instanceof Error ? error.message : String(error))
+    }
+  })
+
+  // K3 sometimes copies agent scratch work into ordinary assistant text even
+  // though its API also supports reasoning_content. Add model-specific prompt
+  // guidance at the official assembly boundary; never hide or relabel output.
+  const disposeK3VisibleOutputPolicy = ctx.on('system-prompt/assemble', async (_assembly, _context, next) => {
+    return withK3VisibleOutputPolicy(await next())
+  })
+
+  const backend = new ModelRouterWebBackend(ctx, {
+    agents: () => new Map(ctx.agents.list().map(agent => [String(agent.id), agent])),
+    resolveTarget: (target, signal) => resolveTarget(ctx.llm, target, signal, current()?.mediaIds),
+    legacyProviderIds: () => new Set(current()?.mediaIds ?? []),
+    features: () => ({ modelRouteRegistered: disposeModelRoute !== undefined, imageGenRegistered: disposeImageGen !== undefined }),
+    artifactRoots: () => [
+      ...new Set([
+        ...ctx.agents.list().map(agent => artifactRootFor(agent)),
+        defaultArtifactRoot(),
+      ]),
+    ],
+  })
+  installModelRouterWeb(ctx, backend)
+
+  ctx.logger.info('dsh-model-router %s ready: thin router (settings %s, artifacts %s)',
+    PLUGIN_VERSION, SETTINGS_ROUTE, ARTIFACTS_ROUTE)
+
+  return () => {
+    disposeWatch()
+    disposeAdaptersUpdated()
+    disposeK3VisibleOutputPolicy()
+    disposeModelRoute?.()
+    disposeImageGen?.()
+    disposeRuleListener?.()
+  }
+}

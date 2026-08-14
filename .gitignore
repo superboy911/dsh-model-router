@@ -1,0 +1,29 @@
+# Dependencies / build / local state
+node_modules/
+.client-build/
+lib/.tsbuildinfo
+
+# Local logs and runtime artifacts
+*.log
+npm-debug.log*
+.dsh-model-router/
+
+# Test / coverage output
+coverage/
+.vitest/
+.worktrees/
+
+# Secrets and local settings — NEVER commit
+.env
+.env.*
+!.env.example
+credentials*.yaml
+settings*.yaml
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
