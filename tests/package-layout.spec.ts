@@ -5,8 +5,8 @@
  */
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { readFile, readdir, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -84,9 +84,20 @@ describe('package layout contract (red until P5)', () => {
       'README.md',
       'README.zh.md',
       'LICENSE',
+      'LICENSE.zh-CN.md',
       'CHANGELOG.md',
+      'CHANGELOG.zh.md',
+      'CONTRIBUTING.md',
+      'CONTRIBUTING.zh.md',
+      'SECURITY.md',
+      'SECURITY.zh.md',
+      'CODE_OF_CONDUCT.md',
+      'ROADMAP.md',
       'docs/configuration.md',
+      'docs/configuration.zh.md',
       'docs/architecture.md',
+      'docs/architecture.zh.md',
+      'docs/model-strategy.md',
       'examples/providers.example.json',
       '.gitignore',
     ]) {
@@ -127,6 +138,16 @@ describe('package layout contract (red until P5)', () => {
       expect(entry).not.toContain('node_modules')
     }
   })
+
+  it('emits source-map entries that resolve to real source files / 生成的 source map 必须指向真实源码文件', async () => {
+    const mapPath = join(ROOT, 'lib', 'client.js.map')
+    const map = JSON.parse(await readFile(mapPath, 'utf8')) as { sources?: string[]; sourcesContent?: unknown }
+    expect(map.sourcesContent).toBeUndefined()
+    expect(map.sources).toBeDefined()
+    for (const source of map.sources ?? []) {
+      await expect(stat(resolve(dirname(mapPath), source)), source).resolves.toBeDefined()
+    }
+  })
 })
 
 describe('V2 documentation contract (Task 10)', () => {
@@ -155,29 +176,5 @@ describe('V2 documentation contract (Task 10)', () => {
 
   it('package description no longer claims managing seven usable channel categories', async () => {
     expect(PACKAGE.description ?? '').not.toMatch(/seven|七类/)
-  })
-})
-
-describe('secret hygiene (task book test #10)', () => {
-  it('contains no known credential values anywhere in the repo', async () => {
-    // Placeholder values the examples may legitimately contain.
-    const probes: string[] = []
-    const walk = async (dir: string): Promise<void> => {
-      for (const entry of await readdir(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === '.git') continue
-        const path = join(dir, entry.name)
-        if (entry.isDirectory()) { await walk(path); continue }
-        if (!/\.(ts|tsx|js|mjs|md|json|ya?ml)$/.test(entry.name)) continue
-        const content = await readFile(path, 'utf8')
-        for (const probe of probes) {
-          expect(content.includes(probe), `${path} must not contain a secret`).toBe(false)
-        }
-      }
-    }
-    // No real secrets are baked into this suite by design: the plugin never
-    // stores them. The real end-to-end check runs in INSTALL_REPORT.md (grep
-    // over the whole repo for the live credential values).
-    await walk(ROOT)
-    expect(probes).toEqual([])
   })
 })

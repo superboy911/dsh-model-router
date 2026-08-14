@@ -1,0 +1,32 @@
+name: CodeQL / 代码扫描
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 2'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: JavaScript and TypeScript / JavaScript 与 TypeScript
+    # Public repositories can upload CodeQL results without paid private-repository features.
+    # 公开仓库可直接上传 CodeQL 结果；私有仓库阶段不擅自启用可能收费的高级安全功能。
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository / 检出仓库
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL / 初始化 CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+
+      - name: Analyze source / 分析源码
+        uses: github/codeql-action/analyze@v4

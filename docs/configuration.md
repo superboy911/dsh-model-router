@@ -1,5 +1,7 @@
 # Configuration Reference
 
+[完整中文说明](./configuration.zh.md)
+
 Everything is configured from the Settings page (**Settings → 模型中枢 / Model
 Hub**). Model providers themselves are configured **only** on the DSH Models
 settings page; this page owns routing policy and media channels. Changes apply
@@ -48,9 +50,9 @@ governs.
 |---|---|---|---|
 | `id` | string | yes | Channel id (`[a-z0-9][a-z0-9._-]*`, unique). |
 | `name` | string | yes | Display name. |
-| `capabilities` | string[] | yes | Only `image_gen` in v1. |
-| `adapter` | string | yes | Only `openai-images` in v1. |
-| `baseUrl` | string | yes | OpenAI-compatible endpoint (http/https). |
+| `capabilities` | string[] | yes | Current implementation: `image_gen` only. |
+| `adapter` | string | yes | Current implementation: `openai-images` only. |
+| `baseUrl` | string | yes | OpenAI-compatible HTTPS endpoint. HTTP is allowed only for loopback development hosts; userinfo, query strings, and fragments are rejected. |
 | `credential` | string | no (default `''`) | Credential **reference**; empty = unauthenticated. The value never reaches the page/logs/snapshots. |
 | `models` | string[] | yes (≥1) | First entry is the default. |
 | `allowedResultHosts` | string[] | no | Bare hostnames allowed for generated-image downloads besides the endpoint host. |
@@ -70,6 +72,8 @@ governs.
 - Artifact preview: realpath fence (root and target realpath'd, symlink escape
   refused), regular files only, ≤ 20 MiB, GET only, `nosniff` + private cache
   headers.
+- Provider requests: HTTPS by default; HTTP only on `localhost`,
+  `127.0.0.0/8`, or `::1`. An empty credential sends no Authorization header.
 
 ## Stable error codes
 
@@ -140,7 +144,8 @@ for the example above it is
 
 Before upgrading, back up your DSH settings locally. To recover, stop saving
 settings, restore the pre-migration backup
-(`settings.yaml.model-router-v1-<stamp>.bak`), check out the required tagged
-release, reinstall it with the DSH plugin command, and restart the web profile.
+(`settings.yaml.model-router-v1-<stamp>.bak`), check out a published release tag
+or a known commit from `git log`, reinstall it with the DSH plugin command, and
+restart the web profile.
 Never attach the settings file to a public issue because it may contain
 credential references or private provider details.

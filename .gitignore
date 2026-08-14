@@ -1,29 +1,29 @@
-# Dependencies / build / local state
+# Dependencies, build, and local state / 依赖、构建和本地状态
 node_modules/
 .client-build/
 lib/.tsbuildinfo
 
-# Local logs and runtime artifacts
+# Local logs and runtime artifacts / 本地日志和运行产物
 *.log
 npm-debug.log*
 .dsh-model-router/
 
-# Test / coverage output
+# Test and coverage output / 测试与覆盖率产物
 coverage/
 .vitest/
 .worktrees/
 
-# Secrets and local settings — NEVER commit
+# Secrets and local settings: never commit / 敏感信息和本地设置：禁止提交
 .env
 .env.*
 !.env.example
 credentials*.yaml
 settings*.yaml
 
-# OS noise
+# Operating-system noise / 操作系统杂项
 .DS_Store
 Thumbs.db
 
-# IDE
+# Editors and IDEs / 编辑器和集成开发环境
 .idea/
 .vscode/

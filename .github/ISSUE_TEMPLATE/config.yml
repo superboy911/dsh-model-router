@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Private security report / 私下安全报告
+    url: https://github.com/superboy911/dsh-model-router/security/advisories/new
+    about: Do not publish vulnerabilities or secrets in an Issue. / 不要在 Issue 中公开漏洞或敏感信息。

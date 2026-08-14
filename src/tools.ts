@@ -276,7 +276,9 @@ export function createImageGenTool(deps: ImageGenToolDeps): ToolDefinition {
       }
       const model = requestedModel ?? channel.models[0]
       if (model === undefined || model.length === 0) throw new ModelRouterError('MEDIA_PROVIDER_UNKNOWN', `media channel "${channel.id}" declares no model`)
-      const apiKey = await deps.resolveApiKey(channel.credential)
+      const apiKey = channel.credential.length === 0
+        ? undefined
+        : await deps.resolveApiKey(channel.credential)
       const size = (input.size !== undefined && input.size.length > 0) ? input.size : channel.defaultSize
       const body = {
         model,
@@ -288,7 +290,11 @@ export function createImageGenTool(deps: ImageGenToolDeps): ToolDefinition {
       try {
         response = await fetch(`${channel.baseUrl}/images/generations`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, ...attributionHeaders() },
+          headers: {
+            'content-type': 'application/json',
+            ...(apiKey === undefined ? {} : { authorization: `Bearer ${apiKey}` }),
+            ...attributionHeaders(),
+          },
           body: JSON.stringify(body),
           signal: exec.signal,
         })

@@ -68,7 +68,7 @@ declare const en: {
     readonly testOk: "Connected";
     readonly testFailed: "Failed";
     readonly addMedia: "Add media channel";
-    readonly notImplemented: "Not implemented (v2)";
+    readonly notImplemented: "Future extensions / 未来扩展";
     readonly notImplementedHint: "video_gen / audio / model_3d are reserved; they cannot be saved as usable channels yet.";
     readonly migration: "V1 migration";
     readonly migrationHint: "Your stored V1 section is migrated in memory only. Review the warnings, map legacy route targets to native providers, then confirm — saving persists schemaVersion 2 and removes the legacy fields.";

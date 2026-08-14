@@ -86,6 +86,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
    * rule takes effect on the subagent's FIRST request.
    */
   const subagentSelections = new WeakMap<Agent, () => void>()
+  const subagentSelectionDisposers = new Set<() => void>()
 
   const installSubagentSelection = (agent: Agent): void => {
     if (subagentSelections.has(agent)) return
@@ -104,8 +105,13 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
       },
       assembled: undefined,
     }
-    const dispose = installModelSelection(agent.ctx, selection)
+    const disposeInstalled = installModelSelection(agent.ctx, selection)
+    const dispose = (): void => {
+      disposeInstalled()
+      subagentSelectionDisposers.delete(dispose)
+    }
     subagentSelections.set(agent, dispose)
+    subagentSelectionDisposers.add(dispose)
   }
 
   /** Latest in-memory-migrated, validated config; re-read on every use. */
@@ -158,7 +164,6 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
         // agent/request waterfall never applies the rule-validated header.
         // Install the official selection assembly lazily (idempotent) so the
         // child's first request honors the header like a mainline session.
-        installSubagentSelection(agent)
         const hit = evaluateRules(cfg.rules, text, { caseSensitive: cfg.matchCase }, cfg.enabled)
         if (hit === undefined) return // no-match: never touch the session
         const target = validatedTargets.get(hit.id)
@@ -167,6 +172,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
             hit.id, String(agent.id))
           return
         }
+        installSubagentSelection(agent)
         applySelection(agent, target)
         ctx.logger.info('dsh-model-router: keyword rule "%s" routed session %s to %s/%s%s',
           hit.id, String(agent.id), target.provider, target.model,
@@ -258,5 +264,6 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
     disposeModelRoute?.()
     disposeImageGen?.()
     disposeRuleListener?.()
+    for (const dispose of [...subagentSelectionDisposers]) dispose()
   }
 }

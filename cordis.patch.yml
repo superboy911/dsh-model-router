@@ -1,7 +1,8 @@
 # dsh-model-router bundle patch: mounts the plugin into a profile layer stack.
-# Runtime defaults live at the plugin's config boundary. Users override them in
-# their profile patch row with the same id; day-to-day channel management
-# happens in the Settings page ("模型中枢").
+# dsh-model-router 插件补丁：把插件挂载到 profile 分层配置中。
+# Runtime defaults live at the plugin config boundary; users override them with
+# the same id, while daily management happens in Settings → Model Hub.
+# 运行默认值位于插件配置边界；用户使用相同 id 覆盖，日常管理在“设置 → 模型中枢”。
 - insert:
     - id: model-router
       name: '@dsh-external/dsh-model-router'

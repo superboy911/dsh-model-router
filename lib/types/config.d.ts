@@ -33,7 +33,7 @@ export interface AgentSwitchConfig {
     enabled?: boolean;
     allow?: RouteTarget[];
 }
-/** Media capabilities (image_gen only in v1 media). */
+/** Media capabilities implemented by the current adapter layer. */
 export type MediaCapability = 'image_gen';
 export type MediaAdapter = 'openai-images';
 export declare const MEDIA_CAPABILITIES: readonly MediaCapability[];
@@ -129,6 +129,11 @@ export interface ResolvedModelRouterConfigV2 {
 }
 /** Media channel id shape. */
 export declare const MEDIA_ID_PATTERN: RegExp;
+/**
+ * Normalize one media endpoint while protecting credential transport.
+ * HTTPS is required except for explicit loopback development endpoints.
+ */
+export declare function normalizeMediaBaseUrl(raw: string, path?: string): string;
 /**
  * Registered schema. Deliberately lenient (no `required()` on nested fields,
  * legacy keys declared loosely) so a stored V1 section still resolves while

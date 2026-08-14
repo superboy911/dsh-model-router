@@ -1,7 +1,7 @@
 {
   "name": "@dsh-external/dsh-model-router",
-  "version": "0.2.0",
-  "description": "Thin routing policy layer for DeepSeek Harness: keyword-based agent model routing, controlled session switching (allowlisted model_route), and isolated media channels (image_gen Beta). Providers stay on the official DSH Models page.",
+  "version": "0.2.1",
+  "description": "Thin routing policy for DeepSeek Harness: keyword routing, allowlisted model switching, and isolated image generation. / DeepSeek Harness 薄路由策略：关键词路由、白名单模型切换和隔离生图。",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -46,11 +46,20 @@
     "README.md",
     "README.zh.md",
     "CHANGELOG.md",
+    "CHANGELOG.zh.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.zh.md",
+    "SECURITY.md",
+    "SECURITY.zh.md",
+    "CODE_OF_CONDUCT.md",
+    "ROADMAP.md",
+    "LICENSE.zh-CN.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.client.json && node scripts/build-client.mjs",
     "test": "vitest run tests",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "accept:models": "node scripts/accept-model-routing.mjs",
     "prepack": "npm run build",
     "pack:dry": "npm pack --dry-run",

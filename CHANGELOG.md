@@ -1,6 +1,35 @@
 # Changelog
 
+[完整中文记录](./CHANGELOG.zh.md)
+
 All notable changes to this project will be documented in this file.
+
+## [0.2.1] — 2026-08-14
+
+Security, lifecycle, and first-time-maintainer community release.
+
+### Fixed
+
+- Media provider endpoints now require HTTPS except for explicit loopback
+  development hosts; embedded credentials, query strings, and fragments are
+  rejected before any request is sent.
+- Empty media credential references now perform genuinely unauthenticated
+  image-generation and connection-test requests with no Authorization header.
+- Subagent model selection is installed only after a validated rule hit and all
+  installed listeners are removed when the plugin is disposed.
+- Browser source maps now resolve to the real `src/client/index.tsx` source.
+
+### Added
+
+- A real repository and Git-history secret scanner, executable with
+  `pnpm check:secrets` and required by CI.
+- A CodeQL workflow for public-repository analysis; private-repository
+  Advanced Security is never enabled automatically.
+- Complete Chinese counterparts for public English documentation, bilingual
+  community templates, a model-purchase strategy, an open roadmap, and a code
+  of conduct.
+- A first-time-maintainer note that invites technical review and small,
+  educational contributions without presenting the project as mature.
 
 ## [0.2.0] — 2026-08-14
 
@@ -58,7 +87,9 @@ over the DSH native model registry** (option 1 of the V2 plan).
 
 ## [0.1.0] — 2026-08-14
 
-Initial release of `@dsh-external/dsh-model-router` (DSH model channel hub).
+Historical pre-V2 design record for `@dsh-external/dsh-model-router`. The public
+Git history does not contain a recoverable 0.1.0 release tag; use this section
+only to understand migration inputs, not as an installable release.
 
 ### Added
 
@@ -91,11 +122,8 @@ Initial release of `@dsh-external/dsh-model-router` (DSH model channel hub).
   mapping, dynamic registration, isolation, rule engine, session write
   channel, tools, Web backend, and the release layout.
 
-### Verified
+### Historical verification
 
 - DeepSeek Harness `0.1.0-rc.6` (web profile), Node 24.
-- Live acceptance: Bailian workspace channel (`vision + image_gen`)
-  connection test over the real endpoint (237 models); keyword rule and
-  fallback routing with session-log provenance (`deepseek-v4-flash` ↔
-  `deepseek-v4-pro`); `model_route` tool switch proven in a live session;
-  disabled router falls back to `agent-default-model`.
+- Provider-specific live details were intentionally removed from the public
+  changelog. Current verification belongs to the active release and CI.

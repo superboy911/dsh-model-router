@@ -479,7 +479,7 @@ async function entrySetup(options: {
   ctx.provide('systemPrompt', { tools: vi.fn(() => () => {}), section: vi.fn(() => () => {}) })
   new ToolRuntime(ctx)
   ctx.provide('credentials', {
-    resolve: vi.fn(async () => ({ value: 'sk-entry-secret', source: 'file' })),
+    resolve: vi.fn(async () => ({ value: 'fixture-entry-credential', source: 'file' })),
     describe: vi.fn(async () => ({ configured: true, source: 'file', writable: true })),
   })
   ctx.provide('llm', options.llm ?? fakeLlm())
@@ -805,6 +805,43 @@ describe('Task 9: V2 entry lifecycle (red)', () => {
       Promise.resolve({ provider: 'deepseek-official', model: 'deepseek-v4-flash' }))
     expect(request).toMatchObject({ provider: 'moonshotai-cn', model: 'kimi-k3' })
     dispose()
+  })
+
+  it('removes subagent model-selection listeners when the plugin is disposed / 插件卸载时移除子代理模型选择监听器', async () => {
+    const childCtx = freshContext()
+    const childSession = Session.create(SessionId('child-agent-dispose'), [], {
+      version: 0,
+      id: SessionId('child-agent-dispose'),
+      createdAt: Date.now(),
+      parentSession: SessionId('parent-agent'),
+      origin: 'subagent',
+    })
+    const child: Agent = { id: SessionId('child-agent-dispose'), session: childSession, ctx: childCtx } as unknown as Agent
+    const { ctx, dispose } = await entrySetup({
+      agent: child,
+      llm: fakeLlm({ providers: ['deepseek-official', 'moonshotai-cn'] }),
+      stored: {
+        schemaVersion: 2,
+        enabled: true,
+        rules: [{
+          id: 'k3',
+          enabled: true,
+          keywords: ['数据看板'],
+          target: { provider: 'moonshotai-cn', model: 'kimi-k3' },
+        }],
+      },
+    })
+    await ctx.fiber.await()
+    emitInbox(ctx, child, userMessage('数据看板设计'))
+    expect(childSession.requestHeader()?.config).toMatchObject({ provider: 'moonshotai-cn', model: 'kimi-k3' })
+
+    dispose()
+
+    const dispatch = agentEvents(childCtx, child)
+    await dispatch.waterfall('system-prompt/assemble', {}, {}, () => Promise.resolve({ variables: {} }))
+    const request = await dispatch.waterfall('agent/request', { turn: 1, step: 1 }, () =>
+      Promise.resolve({ provider: 'deepseek-official', model: 'deepseek-v4-flash' }))
+    expect(request).toEqual({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
   })
 
   it('does not touch mainline sessions (no duplicate selection assembly)', async () => {

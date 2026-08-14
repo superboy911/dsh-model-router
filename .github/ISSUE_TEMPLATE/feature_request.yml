@@ -1,0 +1,40 @@
+name: Improvement idea / 改进建议
+description: Propose a focused improvement or contribution. / 提出范围清楚的改进或贡献方向。
+title: "[Idea / 建议] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas, design criticism, and small improvements are welcome. You do not need to have a complete implementation.
+
+        欢迎提出想法、设计批评和小步改进，不要求已经准备好完整实现。
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or limitation / 问题或限制
+      description: What is difficult today, and who does it affect? / 目前哪里不好用，会影响谁？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested direction / 建议方向
+      description: Explain the smallest useful change and its trade-offs. / 说明最小有用修改及其取舍。
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: Contribution / 参与方式
+      description: Are you willing to test, document, review, or implement it? / 你是否愿意参与测试、文档、审查或实现？
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Project boundaries / 项目边界
+      options:
+        - label: This does not duplicate DSH text-provider and credential management. / 本建议不会复制 DSH 的文字模型和凭据管理。
+          required: true
+        - label: This does not require paid model calls in CI. / 本建议不要求持续集成调用付费模型。
+          required: true
