@@ -6,6 +6,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Major upgrades need an explicit compatibility review instead of an automatic PR.
+    # 跨大版本升级必须先做兼容性评审，不自动创建 PR。
+    ignore:
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
 
   # GitHub Actions dependencies / GitHub Actions 依赖
   - package-ecosystem: github-actions
