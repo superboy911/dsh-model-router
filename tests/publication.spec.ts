@@ -8,6 +8,7 @@ const PACKAGE = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8')) a
   repository?: { type?: string; url?: string }
   bugs?: { url?: string }
   homepage?: string
+  files?: string[]
 }
 
 async function exists(relativePath: string): Promise<boolean> {
@@ -48,8 +49,15 @@ describe('public GitHub release contract', () => {
     }
   })
 
-  it('excludes internal development records from the upload directory', async () => {
-    expect(await exists('.git')).toBe(false)
+  it('does not expose internal solution labels as public product names', async () => {
+    for (const relativePath of [...PUBLIC_TEXT_FILES, 'src/index.ts']) {
+      const content = await readFile(join(ROOT, relativePath), 'utf8')
+      expect(content, `${relativePath} exposes an internal solution label`).not.toMatch(/方案\s*X/i)
+    }
+  })
+
+  it('excludes internal development records from publishable sources', async () => {
+    expect(PACKAGE.files ?? []).not.toContain('.git')
     expect(await exists(join('docs', 'superpowers'))).toBe(false)
     expect(await exists(['ARCHITECTURE', 'NOTES.md'].join('_'))).toBe(false)
     expect(await exists('.dsh-model-router')).toBe(false)

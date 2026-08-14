@@ -49,7 +49,7 @@ over the DSH native model registry** (option 1 of the V2 plan).
 - `src/catalog.ts` (official directory + exact target resolution),
   `src/migration.ts` (pure V1→V2 migration + `toPersistedV2`),
   `src/media/types.ts` + `src/media/download.ts` (restricted downloads).
-- 160 tests: 154 runtime/regression tests plus 6 public-release contract tests,
+- 161 tests: 154 runtime/regression tests plus 7 public-release contract tests,
   including entry lifecycle contracts (no `registerAdapter` /
   `registerModelDiscovery` / `mr:` in the V2 runtime).
 - Node 24-compatible pinned DNS lookups: when Node requests

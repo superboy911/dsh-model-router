@@ -110,7 +110,7 @@ describe('package layout contract (red until P5)', () => {
   })
 
   it('npm pack --dry-run excludes node_modules and test junk', async () => {
-    const { stdout } = await run('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT })
+    const { stdout } = await run('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT })
     const report = JSON.parse(stdout) as Array<{ files: Array<{ path: string }> }>
     const files = report.flatMap(entry => entry.files.map(file => file.path))
     expect(files).toContain('lib/index.js')

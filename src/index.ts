@@ -72,7 +72,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
   let validationEpoch = 0
 
   /**
-   * Subagent model-selection assembly (方案 X). Subagents are created through
+   * Subagent model-selection assembly. Subagents are created through
    * `parent.ctx.agents.create()` and do NOT pass through the api-proxy's
    * `installSelection`, so the agent loop's `agent/request` waterfall has no
    * selection to apply: a rule-validated `request/header` is written to the
@@ -154,7 +154,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
         if (message.source.kind !== 'user') return
         const text = message.content.filter(block => block.type === 'text').map(block => block.text).join(' ').trim()
         if (text.length === 0) return
-        // 方案 X: subagents bypass api-proxy's installSelection, so their
+        // Subagents bypass api-proxy's installSelection, so their
         // agent/request waterfall never applies the rule-validated header.
         // Install the official selection assembly lazily (idempotent) so the
         // child's first request honors the header like a mainline session.
