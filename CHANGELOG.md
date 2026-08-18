@@ -4,6 +4,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Per-rule failure fallback (`rules[].fallback`)** — an optional route target
+  (same shape as `target`). When a request riding a rule's target fails with a
+  stable verdict (quota exhausted, invalid/missing credentials, auth denied,
+  HTTP 401/403), the plugin rewrites the session header to the fallback so the
+  NEXT request rides the fallback route instead of hammering the same wall.
+  Transient failures (rate limit, timeout, context overflow) and user aborts
+  stay on the in-place retry path. One-shot per agent; never chains. The
+  fallback is exact-validated against the native catalog exactly like `target`
+  and is configurable from the Model Hub rule cards.
+
 ## [0.2.2] — 2026-08-14
 
 Security patch and repository-maintenance follow-up.

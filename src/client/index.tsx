@@ -73,6 +73,10 @@ const en = {
   targetModel: 'Target model',
   targetEffort: 'Reasoning effort',
   targetEffortHint: 'Only the efforts the adapter reports for this model; leave empty for the adapter default.',
+  fallbackProvider: 'Fallback provider',
+  fallbackModel: 'Fallback model',
+  fallbackEffort: 'Fallback effort',
+  fallbackHint: 'Optional: when a request under this rule fails (quota / auth), the session is diverted to this route for the next request. Leave empty for no fallback.',
   activeGroup: 'Active',
   dormantGroup: 'Dormant (not activated)',
   dormantHint: 'Dormant targets can be saved; execution returns a stable error until the provider is activated on the Models page.',
@@ -166,6 +170,10 @@ const zh: Record<LocaleKey, string> = {
   targetModel: '目标模型',
   targetEffort: '推理强度',
   targetEffortHint: '仅展示该模型元数据提供的值；留空 = 适配器默认。',
+  fallbackProvider: '兜底提供方',
+  fallbackModel: '兜底模型',
+  fallbackEffort: '兜底推理强度',
+  fallbackHint: '可选：该规则下请求失败（配额/鉴权）时，会话下一次请求将改走此路由。留空 = 不兜底。',
   activeGroup: '已激活',
   dormantGroup: '未激活（dormant）',
   dormantHint: '休眠目标可以保存；在模型页激活前执行会返回稳定错误且不改动会话。',
@@ -339,7 +347,7 @@ async function apiRequest<T>(init?: RequestInit): Promise<T> {
 
 /* ------------------------------------------------------------ snapshots */
 
-interface SnapshotSettingsRule { id: string; enabled: boolean; keywords: string[]; target: SnapshotTarget }
+interface SnapshotSettingsRule { id: string; enabled: boolean; keywords: string[]; target: SnapshotTarget; fallback?: SnapshotTarget }
 interface SnapshotTarget { provider: string; model: string; reasoningEffort?: string }
 
 interface SnapshotSettings {
@@ -516,6 +524,9 @@ interface RuleDraft {
   provider: string
   model: string
   reasoningEffort: string
+  fallbackProvider: string
+  fallbackModel: string
+  fallbackEffort: string
 }
 
 interface AllowDraft {
@@ -544,7 +555,7 @@ interface Draft {
 }
 
 function emptyRule(index: number): RuleDraft {
-  return { id: `rule-${Date.now()}-${index}`, enabled: true, keywords: '', provider: '', model: '', reasoningEffort: '' }
+  return { id: `rule-${Date.now()}-${index}`, enabled: true, keywords: '', provider: '', model: '', reasoningEffort: '', fallbackProvider: '', fallbackModel: '', fallbackEffort: '' }
 }
 
 function emptyMedia(): MediaDraft {
@@ -562,6 +573,9 @@ export function draftOf(value: SnapshotSettings): Draft {
       provider: rule.target.provider,
       model: rule.target.model,
       reasoningEffort: rule.target.reasoningEffort ?? '',
+      fallbackProvider: rule.fallback?.provider ?? '',
+      fallbackModel: rule.fallback?.model ?? '',
+      fallbackEffort: rule.fallback?.reasoningEffort ?? '',
     })),
     agentEnabled: value.agentSwitch?.enabled === true,
     allow: (value.agentSwitch?.allow ?? []).map(target => ({
@@ -595,6 +609,13 @@ export function valueOf(draft: Draft): SnapshotSettings {
         model: rule.model.trim(),
         ...(rule.reasoningEffort.length === 0 ? {} : { reasoningEffort: rule.reasoningEffort }),
       },
+      ...(rule.fallbackProvider.trim().length > 0 && rule.fallbackModel.trim().length > 0
+        ? { fallback: {
+            provider: rule.fallbackProvider.trim(),
+            model: rule.fallbackModel.trim(),
+            ...(rule.fallbackEffort.length === 0 ? {} : { reasoningEffort: rule.fallbackEffort }),
+          } }
+        : {}),
     })).filter(rule => rule.keywords.length > 0 && rule.target.provider.length > 0 && rule.target.model.length > 0),
     agentSwitch: {
       enabled: draft.agentEnabled,
@@ -1027,6 +1048,15 @@ function LoadedSettings({ controller, t }: SettingsInjected) {
                     <datalist id={`dmr-models-${rule.id}`}>{modelIdsOf(groupOf(rule.provider)).map(model => <option key={model} value={model} />)}</datalist>
                   </Field>
                   <Field label={t('targetEffort')} hint={t('targetEffortHint')}><EffortSelect value={rule.reasoningEffort} efforts={efforts} onChange={effort => { updateRule(index, { reasoningEffort: effort }) }} /></Field>
+                </div>
+                <div className="dmr-rule-arrow" aria-hidden="true"><ArrowIcon /></div>
+                <div className="dmr-rule-targets">
+                  <Field label={t('fallbackProvider')} hint={t('fallbackHint')}><ProviderSelect value={rule.fallbackProvider} providers={providers} onChange={provider => { updateRule(index, { fallbackProvider: provider, fallbackModel: '', fallbackEffort: '' }) }} /></Field>
+                  <Field label={t('fallbackModel')}>
+                    <Input value={rule.fallbackModel} list={`dmr-fallback-models-${rule.id}`} onChange={event => { updateRule(index, { fallbackModel: event.target.value, fallbackEffort: '' }) }} />
+                    <datalist id={`dmr-fallback-models-${rule.id}`}>{modelIdsOf(groupOf(rule.fallbackProvider)).map(model => <option key={model} value={model} />)}</datalist>
+                  </Field>
+                  <Field label={t('fallbackEffort')}><EffortSelect value={rule.fallbackEffort} efforts={effortsOf(groupOf(rule.fallbackProvider), rule.fallbackModel)} onChange={effort => { updateRule(index, { fallbackEffort: effort }) }} /></Field>
                 </div>
               </div>
             </article>

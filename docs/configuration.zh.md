@@ -19,6 +19,37 @@
 
 每条规则需要唯一 `id`、启用状态、非空关键词和目标 `provider/model`；`reasoningEffort` 是适配器拥有的可选字符串。规则命中后先通过 DSH 原生目录进行精确校验，再写入会话 `request/header`。校验失败或未命中都不修改会话，默认模型仍由 DSH 管理。
 
+### 规则字段
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 唯一规则 ID |
+| `enabled` | 否 | 默认 `true`；禁用规则跳过 |
+| `keywords` | 是 | 非空关键词列表，任一命中即选中该规则（按顺序、首条命中即停） |
+| `target` | 是 | 路由目标：`{ provider, model, reasoningEffort? }`，精确校验后写入会话头 |
+| `fallback` | 否 | 兜底目标：与 `target` 同形的 `{ provider, model, reasoningEffort? }`。当该规则下的一次请求以**稳定失败**结束（配额耗尽 `QUOTA`、凭据无效 `INVALID_CREDENTIAL`、缺失凭据 `MISSING_CREDENTIAL`、鉴权失败 `AUTH`/HTTP 401/403 等），插件会把会话头改写为兜底目标，让下一次请求直接走兜底路由，而不是在原地反复失败。瞬时错误（限流、超时、上下文超限）与用户中止不计入兜底，仍走请求层的原位重试。每个 agent 只会兜底一次，且兜底不会再级联兜底。兜底目标与 `target` 一样要经过 DSH 原生目录的精确校验，校验失败时该规则保持现状、不启用兜底。 |
+
+### fallback 示例
+
+```yaml
+model-router:
+  schemaVersion: 2
+  enabled: true
+  matchCase: false
+  rules:
+    - id: openai-creative
+      enabled: true
+      keywords: [创意文案, 广告语, copywriting]
+      target:
+        provider: openai-codex
+        model: gpt-5.6-terra
+      fallback:
+        provider: opencode-go
+        model: deepseek-v4-flash
+```
+
+上例中，当 `openai-codex` 的配额耗尽或凭据失效时，命中该规则的会话会自动改走 `opencode-go/deepseek-v4-flash`，任务无需人工干预即可继续。
+
 ## `agentSwitch`
 
 只有 `enabled: true` 且 `allow` 非空时，才注册 `model_route`。工具只能看到并使用白名单中的精确 provider、model 和 effort 组合，每次执行仍会进行实时校验。

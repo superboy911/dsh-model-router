@@ -215,6 +215,7 @@ export class ModelRouterWebBackend {
         enabled: rule.enabled,
         keywords: [...rule.keywords],
         target: { ...rule.target },
+        ...(rule.fallback === undefined ? {} : { fallback: { ...rule.fallback } }),
       })),
       agentSwitch: {
         enabled: config.agentSwitch.enabled,

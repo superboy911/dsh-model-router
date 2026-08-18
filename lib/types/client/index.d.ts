@@ -35,6 +35,10 @@ declare const en: {
     readonly targetModel: "Target model";
     readonly targetEffort: "Reasoning effort";
     readonly targetEffortHint: "Only the efforts the adapter reports for this model; leave empty for the adapter default.";
+    readonly fallbackProvider: "Fallback provider";
+    readonly fallbackModel: "Fallback model";
+    readonly fallbackEffort: "Fallback effort";
+    readonly fallbackHint: "Optional: when a request under this rule fails (quota / auth), the session is diverted to this route for the next request. Leave empty for no fallback.";
     readonly activeGroup: "Active";
     readonly dormantGroup: "Dormant (not activated)";
     readonly dormantHint: "Dormant targets can be saved; execution returns a stable error until the provider is activated on the Models page.";
@@ -136,6 +140,7 @@ interface SnapshotSettingsRule {
     enabled: boolean;
     keywords: string[];
     target: SnapshotTarget;
+    fallback?: SnapshotTarget;
 }
 interface SnapshotTarget {
     provider: string;
@@ -170,6 +175,9 @@ interface RuleDraft {
     provider: string;
     model: string;
     reasoningEffort: string;
+    fallbackProvider: string;
+    fallbackModel: string;
+    fallbackEffort: string;
 }
 interface AllowDraft {
     provider: string;

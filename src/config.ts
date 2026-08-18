@@ -36,6 +36,15 @@ export interface RouteRuleConfig {
   enabled: boolean
   keywords: string[]
   target: RouteTarget
+  /**
+   * Optional fallback route target: when a request made under this rule's
+   * `target` fails with a stable, non-retry-in-place failure (quota, auth,
+   * credential…), the router rewrites the session header to this target so
+   * the next request rides a cheaper/healthier route instead of dying on the
+   * same wall. Exact-validated exactly like `target`; one level only (the
+   * fallback itself never falls back again).
+   */
+  fallback?: RouteTarget
 }
 
 /** Controlled manual-switch tool configuration (default off). */
@@ -131,6 +140,7 @@ export interface ResolvedRouteRule {
   enabled: boolean
   keywords: string[]
   target: RouteTarget
+  fallback?: RouteTarget
 }
 
 /** Fully resolved V2 configuration. */
@@ -199,6 +209,7 @@ const ruleSchema = z.object({
   enabled: z.boolean().default(true),
   keywords: z.array(z.string()).default([]),
   target: targetSchema,
+  fallback: targetSchema,
 })
 
 const mediaProviderSchema = z.object({
@@ -267,11 +278,16 @@ export function resolveConfig(config: ModelRouterConfigV2 = {}): ResolvedModelRo
     const keywords = (rule.keywords ?? []).map(keyword => keyword.trim()).filter(keyword => keyword.length > 0)
     if (keywords.length === 0) throw new ModelRouterError('CONFIG', `${path}.keywords must not be empty`)
     const target = normalizeTarget({ ...rule.target }, `${path}.target`)
+    const rawFallback = rule.fallback
+    const fallback = rawFallback === undefined || (typeof rawFallback === 'object' && rawFallback !== null && Object.keys(rawFallback).length === 0)
+      ? undefined
+      : normalizeTarget({ ...rawFallback }, `${path}.fallback`)
     return {
       id,
       enabled: rule.enabled !== false,
       keywords,
       target,
+      ...(fallback === undefined ? {} : { fallback }),
     }
   })
   const allow: RouteTarget[] = (config.agentSwitch?.allow ?? []).map((target, index) =>

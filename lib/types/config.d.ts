@@ -27,6 +27,15 @@ export interface RouteRuleConfig {
     enabled: boolean;
     keywords: string[];
     target: RouteTarget;
+    /**
+     * Optional fallback route target: when a request made under this rule's
+     * `target` fails with a stable, non-retry-in-place failure (quota, auth,
+     * credential…), the router rewrites the session header to this target so
+     * the next request rides a cheaper/healthier route instead of dying on the
+     * same wall. Exact-validated exactly like `target`; one level only (the
+     * fallback itself never falls back again).
+     */
+    fallback?: RouteTarget;
 }
 /** Controlled manual-switch tool configuration (default off). */
 export interface AgentSwitchConfig {
@@ -112,6 +121,7 @@ export interface ResolvedRouteRule {
     enabled: boolean;
     keywords: string[];
     target: RouteTarget;
+    fallback?: RouteTarget;
 }
 /** Fully resolved V2 configuration. */
 export interface ResolvedModelRouterConfigV2 {

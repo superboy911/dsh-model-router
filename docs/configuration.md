@@ -29,13 +29,15 @@ settings page; this page owns routing policy and media channels. Changes apply
 | `target.provider` | string | NATIVE provider id (e.g. `deepseek-official`, `openai`). Dormant providers save but never execute. |
 | `target.model` | string | Exact model id; the advisory catalog only suggests, `resolveModelInfo` decides. |
 | `target.reasoningEffort` | string? | Adapter-owned opaque string; validated by `resolveCallConfig`; never a fixed enum. |
+| `fallback` | RouteTarget? | Optional same-shaped `{provider, model, reasoningEffort?}` route. When a request riding this rule's `target` ends with a **stable failure** — quota exhausted (`QUOTA`), invalid/missing credentials (`INVALID_CREDENTIAL` / `MISSING_CREDENTIAL`), auth denied (`AUTH`, HTTP 401/403) — the plugin rewrites the session header to the fallback route so the NEXT request rides the fallback instead of hammering the same wall. Transient failures (rate limit, timeout, context overflow) and user aborts stay on the in-place request-level retry path. The fallback engages at most once per agent and never chains (a fallback itself never falls back again). The fallback target is exact-validated against the native catalog exactly like `target`; if it fails validation the rule keeps its current behavior and the fallback stays disabled. |
 
 Semantics: on a hit, the plugin validates
 `resolveModelInfo(provider, model)` (and `resolveCallConfig` when an effort is
 explicit) BEFORE writing the session `request/header`. Validation failure keeps
 the session unchanged and logs only provider/model/code. **No-match = no
-write** — there is no fallback in V2; the harness `agent-default-model`
-governs.
+write** — there is no unconditional routing fallback in V2; the harness
+`agent-default-model` governs. The per-rule `fallback` above is the only (and
+opt-in) failure-time diversion, and it never fires on a keyword miss.
 
 ## agentSwitch
 

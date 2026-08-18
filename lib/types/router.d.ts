@@ -24,6 +24,30 @@ export declare function evaluateRules(rules: readonly ResolvedRouteRule[], text:
 /** Whether two targets name the same route (no-op guard for header writes). */
 export declare function selectionEquals(a: RouteTarget, b: RouteTarget): boolean;
 /**
+ * Whether a failure is severe enough to trigger a rule fallback. Status-based
+ * 401/403 supplement the stable code list (some adapters surface auth verdicts
+ * only as HTTP status); everything else — rate limits, 5xx, aborts, timeouts —
+ * stays on the in-place retry path.
+ */
+export declare function isFallbackWorthyFailure(failure: {
+    code: string;
+    status?: number;
+}): boolean;
+/**
+ * Decide the fallback for a failed request, if any.
+ *
+ * Given the ordered rules and the selection the session currently runs (the
+ * `request/header` the failing request rode), returns the first enabled rule
+ * whose `target` matches the current selection AND declares a `fallback`.
+ * Callers use the returned rule's id to look up the exact-validated fallback
+ * selection (see index.ts). `undefined` = stay put (no matching rule, no
+ * fallback, or a failure not worth diverting).
+ */
+export declare function fallbackRuleFor(rules: readonly ResolvedRouteRule[], current: RouteTarget | undefined, failure: {
+    code: string;
+    status?: number;
+}): ResolvedRouteRule | undefined;
+/**
  * Write a selection to the durable session `request/header` channel with
  * reason `change`. Skipped when the session already runs the same selection.
  * Only NATIVE provider ids ever reach this function (no `mr:` mapping).

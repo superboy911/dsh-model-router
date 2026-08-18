@@ -28,7 +28,7 @@ import {
 } from './config.ts'
 import { migrateConfig } from './migration.ts'
 import { ModelRouterError } from './errors.ts'
-import { applySelection, evaluateRules } from './router.ts'
+import { applySelection, evaluateRules, fallbackRuleFor } from './router.ts'
 import { artifactRootFor, createImageGenTool, createModelRouteTool, defaultArtifactRoot, modelRouteRegistration } from './tools.ts'
 import { ARTIFACTS_ROUTE, installModelRouterWeb, ModelRouterWebBackend, SETTINGS_ROUTE } from './web.ts'
 import { PLUGIN_VERSION } from './version.ts'
@@ -63,13 +63,27 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
   let disposeModelRoute: (() => void) | undefined
   let disposeImageGen: (() => void) | undefined
   let disposeRuleListener: (() => void) | undefined
+  let disposeFallbackListener: (() => void) | undefined
 
   /**
    * Rule id → exact-validated selection. The inbox hot path must not await:
    * the agent loop snapshots the request model immediately after the event.
    */
   const validatedTargets = new Map<string, RouteTarget>()
+  /**
+   * Rule id → exact-validated fallback selection (present only when the rule
+   * declares a fallback AND that fallback validates against the live catalog).
+   */
+  const validatedFallbacks = new Map<string, RouteTarget>()
   let validationEpoch = 0
+
+  /**
+   * Agents whose session has already been diverted by a fallback this run.
+   * Fallback is intentionally one-shot per agent: after the header is
+   * rewritten, the failing rule no longer matches, and we never chain a
+   * fallback-of-a-fallback even if the fallback itself later fails.
+   */
+  const fallbackedAgents = new WeakSet<object>()
 
   /**
    * Subagent model-selection assembly. Subagents are created through
@@ -129,6 +143,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
   const validateRuleTargets = async (cfg: NonNullable<ReturnType<typeof current>>): Promise<void> => {
     const epoch = ++validationEpoch
     const next = new Map<string, RouteTarget>()
+    const nextFallbacks = new Map<string, RouteTarget>()
     for (const rule of cfg.rules) {
       if (!rule.enabled) continue
       try {
@@ -138,10 +153,21 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
         const code = error instanceof ModelRouterError ? error.code : 'UNKNOWN'
         ctx.logger.warn('dsh-model-router: rule "%s" will not route until its target validates (%s)', rule.id, code)
       }
+      if (rule.fallback !== undefined) {
+        try {
+          const resolved = await resolveTarget(ctx.llm, { ...rule.fallback }, undefined, cfg.mediaIds)
+          nextFallbacks.set(rule.id, resolved.selection)
+        } catch (error) {
+          const code = error instanceof ModelRouterError ? error.code : 'UNKNOWN'
+          ctx.logger.warn('dsh-model-router: rule "%s" fallback will not engage until it validates (%s)', rule.id, code)
+        }
+      }
     }
     if (epoch !== validationEpoch) return
     validatedTargets.clear()
     for (const [id, target] of next) validatedTargets.set(id, target)
+    validatedFallbacks.clear()
+    for (const [id, target] of nextFallbacks) validatedFallbacks.set(id, target)
   }
 
   const reconcile = (): void => {
@@ -151,6 +177,8 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
     disposeImageGen = undefined
     disposeRuleListener?.()
     disposeRuleListener = undefined
+    disposeFallbackListener?.()
+    disposeFallbackListener = undefined
     const cfg = current()
     if (cfg === undefined) return
     if (cfg.enabled && cfg.rules.length > 0) {
@@ -177,6 +205,41 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
         ctx.logger.info('dsh-model-router: keyword rule "%s" routed session %s to %s/%s%s',
           hit.id, String(agent.id), target.provider, target.model,
           target.reasoningEffort === undefined ? '' : ` (${target.reasoningEffort})`)
+      })
+      // Fallback: when a request riding one of our rule targets fails with a
+      // stable verdict (quota / auth / credentials), rewrite the session
+      // header to the rule's fallback so the NEXT request rides the fallback
+      // route instead of the same wall. One-shot per agent; never chains.
+      disposeFallbackListener = ctx.on('agent/request-error', (payload, next) => {
+        const engage = (): Promise<unknown> => {
+          const currentSel = payload.agent.session.requestHeader()?.config
+          if (currentSel === undefined) return Promise.resolve(undefined)
+          const current: RouteTarget = {
+            provider: currentSel.provider,
+            model: currentSel.model,
+            ...(currentSel.reasoningEffort === undefined ? {} : { reasoningEffort: String(currentSel.reasoningEffort) }),
+          }
+          if (fallbackedAgents.has(payload.agent)) return Promise.resolve(undefined)
+          const hit = fallbackRuleFor(cfg.rules, current, {
+            code: payload.failure.code,
+            ...(payload.failure.status === undefined ? {} : { status: payload.failure.status }),
+          })
+          if (hit === undefined || hit.fallback === undefined) return Promise.resolve(undefined)
+          const validated = validatedFallbacks.get(hit.id)
+          if (validated === undefined) {
+            ctx.logger.warn('dsh-model-router: fallback of rule "%s" is not validated; session %s unchanged',
+              hit.id, String(payload.agent.id))
+            return Promise.resolve(undefined)
+          }
+          fallbackedAgents.add(payload.agent)
+          applySelection(payload.agent, validated)
+          ctx.logger.warn('dsh-model-router: request-error on %s/%s (%s); session %s diverted to fallback %s/%s%s',
+            current.provider, current.model, payload.failure.code, String(payload.agent.id),
+            validated.provider, validated.model,
+            validated.reasoningEffort === undefined ? '' : ` (${validated.reasoningEffort})`)
+          return Promise.resolve(undefined)
+        }
+        return engage().then(() => next())
       })
     }
     if (cfg.enabled) {
@@ -264,6 +327,7 @@ export function apply(ctx: Context, config: ModelRouterConfigV2 = {}): () => voi
     disposeModelRoute?.()
     disposeImageGen?.()
     disposeRuleListener?.()
+    disposeFallbackListener?.()
     for (const dispose of [...subagentSelectionDisposers]) dispose()
   }
 }

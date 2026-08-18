@@ -10,6 +10,8 @@ import {
   applySelection,
   applyValidatedTarget,
   evaluateRules,
+  fallbackRuleFor,
+  isFallbackWorthyFailure,
   matchRule,
   type ApplyValidatedDeps,
 } from '../src/router.ts'
@@ -26,6 +28,7 @@ function rule(partial: Partial<ResolvedRouteRule> & { id: string }): ResolvedRou
     target,
     id: partial.id,
     ...(partial.enabled === false ? { enabled: false } : {}),
+    ...(partial.fallback === undefined ? {} : { fallback: partial.fallback }),
   }
 }
 
@@ -73,6 +76,61 @@ describe('matchRule / evaluateRules (red)', () => {
     expect(matchRule([], '汇总', { caseSensitive: false })).toBeUndefined()
     // No fallback parameter exists: the pure matcher takes exactly three args.
     expect(matchRule.length).toBe(3)
+  })
+})
+
+describe('fallback rule selection (new)', () => {
+  const FALLBACK_RULES: ResolvedRouteRule[] = [
+    rule({
+      id: 'r-expensive',
+      keywords: ['gpt'],
+      target: { provider: 'openai-codex', model: 'gpt-5.6-sol' },
+      fallback: { provider: 'opencode-go', model: 'deepseek-v4-flash' },
+    }),
+    rule({
+      id: 'r-plain',
+      keywords: ['plain'],
+      target: { provider: 'p', model: 'm' },
+    }),
+  ]
+
+  it('treats stable verdicts (quota / auth / credentials) as fallback-worthy', () => {
+    expect(isFallbackWorthyFailure({ code: 'QUOTA' })).toBe(true)
+    expect(isFallbackWorthyFailure({ code: 'INVALID_CREDENTIAL' })).toBe(true)
+    expect(isFallbackWorthyFailure({ code: 'MISSING_CREDENTIAL' })).toBe(true)
+    expect(isFallbackWorthyFailure({ code: 'AUTH' })).toBe(true)
+    expect(isFallbackWorthyFailure({ code: 'UNKNOWN', status: 401 })).toBe(true)
+    expect(isFallbackWorthyFailure({ code: 'UNKNOWN', status: 403 })).toBe(true)
+  })
+
+  it('keeps transient/abort failures on the retry path (no fallback)', () => {
+    expect(isFallbackWorthyFailure({ code: 'RATE_LIMIT' })).toBe(false)
+    expect(isFallbackWorthyFailure({ code: 'TIMEOUT' })).toBe(false)
+    expect(isFallbackWorthyFailure({ code: 'CONTEXT_WINDOW_EXCEEDED' })).toBe(false)
+    expect(isFallbackWorthyFailure({ code: 'ABORTED' })).toBe(false)
+    expect(isFallbackWorthyFailure({ code: 'UNKNOWN', status: 500 })).toBe(false)
+  })
+
+  it('returns the matching rule fallback when the current selection is its target', () => {
+    const hit = fallbackRuleFor(FALLBACK_RULES, { provider: 'openai-codex', model: 'gpt-5.6-sol' }, { code: 'QUOTA' })
+    expect(hit?.id).toBe('r-expensive')
+    expect(hit?.fallback).toEqual({ provider: 'opencode-go', model: 'deepseek-v4-flash' })
+  })
+
+  it('returns undefined when the current selection is not a rule target', () => {
+    expect(fallbackRuleFor(FALLBACK_RULES, { provider: 'someone-else', model: 'x' }, { code: 'QUOTA' })).toBeUndefined()
+  })
+
+  it('returns undefined for rules without a fallback', () => {
+    expect(fallbackRuleFor([FALLBACK_RULES[1]!], { provider: 'p', model: 'm' }, { code: 'QUOTA' })).toBeUndefined()
+  })
+
+  it('returns undefined for non-worthy failures even when a rule matches', () => {
+    expect(fallbackRuleFor(FALLBACK_RULES, { provider: 'openai-codex', model: 'gpt-5.6-sol' }, { code: 'RATE_LIMIT' })).toBeUndefined()
+  })
+
+  it('returns undefined when the session runs no header', () => {
+    expect(fallbackRuleFor(FALLBACK_RULES, undefined, { code: 'QUOTA' })).toBeUndefined()
   })
 })
 

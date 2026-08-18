@@ -80,6 +80,45 @@ describe('V2 config (red)', () => {
     expect(config.rules[0]?.target.reasoningEffort).toBe('ultra-custom-effort')
   })
 
+  it('carries an optional per-rule fallback target through resolution', () => {
+    const config = resolveConfig({
+      rules: [{
+        id: 'r1',
+        keywords: ['x'],
+        target: { provider: 'p', model: 'm' },
+        fallback: { provider: 'cheap', model: 'economy', reasoningEffort: 'low' },
+      }],
+    })
+    expect(config.rules[0]?.fallback).toEqual({
+      provider: 'cheap',
+      model: 'economy',
+      reasoningEffort: 'low',
+    })
+  })
+
+  it('omits fallback when absent or empty (schema-parsed {} is tolerated)', () => {
+    const withoutFallback = resolveConfig({
+      rules: [{ id: 'r1', keywords: ['x'], target: { provider: 'p', model: 'm' } }],
+    })
+    expect(withoutFallback.rules[0]?.fallback).toBeUndefined()
+
+    // The registered schema parses a missing optional object key as `{}`; the
+    // resolver must treat that exactly like "no fallback".
+    const emptyFallback = resolveConfig({
+      rules: [{ id: 'r2', keywords: ['y'], target: { provider: 'p', model: 'm' }, fallback: {} }],
+    })
+    expect(emptyFallback.rules[0]?.fallback).toBeUndefined()
+  })
+
+  it('rejects a fallback with empty provider or model', () => {
+    expect(() => resolveConfig({
+      rules: [{ id: 'r1', keywords: ['x'], target: { provider: 'p', model: 'm' }, fallback: { provider: '', model: 'e' } }],
+    })).toThrowError(/fallback.*provider/i)
+    expect(() => resolveConfig({
+      rules: [{ id: 'r1', keywords: ['x'], target: { provider: 'p', model: 'm' }, fallback: { provider: 'cheap', model: '  ' } }],
+    })).toThrowError(/fallback.*model/i)
+  })
+
   it('validates media provider ids and dedupes/trims models', () => {
     const config = resolveConfig({
       mediaProviders: [{
